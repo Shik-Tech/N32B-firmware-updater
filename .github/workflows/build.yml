@@ -63,13 +63,13 @@ jobs:
         run: yarn install --frozen-lockfile --network-timeout 1000000
       
       - name: Copy Entitlements for macOS
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
           mkdir -p build
           cp public/entitlements.mac.plist build/
 
       - name: Setup macOS Certificate
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
           echo "$CSC_LINK" | base64 --decode > certificate.p12
           security create-keychain -p "" build.keychain
@@ -86,20 +86,20 @@ jobs:
 
       # forge publish runs make itself (the old separate make step built everything twice).
       - name: Build and publish to GitHub Releases (Windows)
-        if: github.event_name == 'push' && matrix.os == 'windows-2022'
+        if: github.event_name == 'push' && runner.os == 'Windows'
         run: yarn electron:publish
 
       # One dmg per processor: N32B-Firmware-Updater-<version>-Intel.dmg / -Apple-Silicon.dmg
       - name: Build and publish to GitHub Releases (macOS Intel + Apple Silicon)
-        if: github.event_name == 'push' && matrix.os == 'macos-latest'
+        if: github.event_name == 'push' && runner.os == 'macOS'
         run: yarn electron:publish --arch=x64,arm64
 
       - name: Build signed installers for testing (Windows)
-        if: github.event_name != 'push' && matrix.os == 'windows-2022'
+        if: github.event_name != 'push' && runner.os == 'Windows'
         run: npx electron-forge make
 
       - name: Build signed installers for testing (macOS Intel + Apple Silicon)
-        if: github.event_name != 'push' && matrix.os == 'macos-latest'
+        if: github.event_name != 'push' && runner.os == 'macOS'
         run: npx electron-forge make --arch=x64,arm64
 
       - name: Upload installers for testing
