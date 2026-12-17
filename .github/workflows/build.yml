@@ -29,8 +29,12 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.os }}
     strategy:
+      # One OS failing must not cancel the other's build.
+      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # windows-2022: Electron's native rebuild (serialport) cannot find the VS 2026 that
+        # windows-latest ships (2026-12-17); 2022 has VS 2022 like the shipped 3.0.5 build.
+        os: [windows-2022, macos-latest]
 
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -77,7 +81,7 @@ jobs:
 
       # forge publish runs make itself (the old separate make step built everything twice).
       - name: Build and publish to GitHub Releases (Windows)
-        if: github.event_name == 'push' && matrix.os == 'windows-latest'
+        if: github.event_name == 'push' && matrix.os == 'windows-2022'
         run: yarn electron:publish
 
       # One dmg per processor: N32B-Firmware-Updater-<version>-Intel.dmg / -Apple-Silicon.dmg
@@ -86,7 +90,7 @@ jobs:
         run: yarn electron:publish --arch=x64,arm64
 
       - name: Build signed installers for testing (Windows)
-        if: github.event_name != 'push' && matrix.os == 'windows-latest'
+        if: github.event_name != 'push' && matrix.os == 'windows-2022'
         run: npx electron-forge make
 
       - name: Build signed installers for testing (macOS Intel + Apple Silicon)
