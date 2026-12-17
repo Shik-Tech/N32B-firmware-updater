@@ -116,9 +116,10 @@ Release-branch workflow (global § 6; procedure: shared skill `orchestrate-relea
 
 ### CI and releases
 
-- `.github/workflows/build.yml` runs **only on push to `master`/`main`** (no PR CI): Windows and
-  macOS jobs run `yarn electron:make`, then `yarn electron:publish` (Forge GitHub publisher,
-  `draft: true`). Linux builds are disabled (the website still links the old 3.0.3 AppImage).
+- `.github/workflows/build.yml` runs **only on push to `master`/`main`** (no PR CI): each job runs
+  `yarn build`, then `yarn electron:publish`, which makes and uploads (Forge GitHub publisher,
+  `draft: true`). macOS passes `--arch=x64,arm64`: dmgs `N32B-Firmware-Updater-<version>-Intel` and
+  `-Apple-Silicon`, from the one arm64 runner. Linux builds are disabled (the website still links the old 3.0.3 AppImage; #9).
 - Secrets (never print or copy): `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
   `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. Changing CI, signing or secrets needs the
   maintainer's approval (global § 1).
