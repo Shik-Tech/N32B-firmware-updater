@@ -33,12 +33,17 @@ from the website (shik.tech/support/manuals-firmware) for Windows and macOS.
 
 | Package | Purpose |
 |---------|---------|
-| Node.js **22**, pinned in `.nvmrc` / `.node-version` / `.tool-versions` | CRA 5 build, Electron Forge 7 (CI: `actions/setup-node` 22) |
+| Node.js **22**, pinned in `.nvmrc` / `.node-version` / `.tool-versions` | CRA 5 build, Electron Forge 7 (CI: `actions/setup-node`, from `.node-version`) |
 | Yarn 1 (classic) | Lockfile is `yarn.lock` (CI: `yarn install --frozen-lockfile`). Use `yarn`, not npm; `package-lock.json` is stale |
 | Xcode command-line tools | macOS packaging, `codesign`, notarization (Mac only) |
 
 Use the pinned Node: `. ~/.nvm/nvm.sh && nvm use` on the Mac (reads `.nvmrc`), `mise install` on
 the VM (reads `.tool-versions`). Keep the three pins equal.
+
+**Packages:** `dependencies` holds only what the main process loads at runtime (`serialport`,
+`intel-hex`, `electron-squirrel-startup`). Forge packs every dependency into the app, so UI and
+build packages (React, MUI, `react-scripts`, …) go in `devDependencies`: webpack compiles them
+into `build/`. A new main-process `require` needs its package in `dependencies` (#11).
 
 ## Commands
 
@@ -48,7 +53,7 @@ the VM (reads `.tool-versions`). Keep the three pins equal.
 | `yarn build` | Renderer production bundle → `build/` (also runs CRA's ESLint) |
 | `yarn electron:dev` | Dev app (CRA dev server + Electron); needs a desktop |
 | `yarn electron:package` | Build + unsigned app for the host OS/arch → `out/` |
-| `yarn electron:make` | Build + installers for the host (dmg/zip on Mac, Squirrel `Setup.exe` on Windows) → `out/make/` |
+| `yarn electron:make` | Build + installers for the host (dmg on Mac, Squirrel `Setup.exe` on Windows) → `out/make/` |
 | `yarn electron:publish` | Upload `out/make` to a **draft** GitHub release `v<version>` (CI only) |
 
 `forge make` builds the **host architecture only** unless `--arch` is passed. Signing and

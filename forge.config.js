@@ -9,6 +9,16 @@ const macProcessor = (arch) => ({ x64: 'Intel', arm64: 'Apple-Silicon' }[arch] |
 module.exports = {
   packagerConfig: {
     asar: true,
+    // Keep only runtime files in app.asar. UI and build packages are devDependencies
+    // (compiled into build/) and are pruned; these cover the rest. Paths start with '/'.
+    ignore: [
+      /^\/node_modules\/\.cache(\/|$)/,
+      /^\/(\.github|scripts|assets|images|hexs|out)(\/|$)/,
+      /^\/(README\.md|AGENTS\.md|LICENSE|yarn\.lock|package-lock\.json|\.rescriptsrc\.js)$/,
+      /^\/\.(gitignore|nvmrc|node-version|tool-versions)$/,
+      /^\/src\/(?!avr-flasher\.js$|avr109-chip\.js$)/,
+      /^\/build\/.*\.map$/,
+    ],
     extraResource: [
       './hexs'
     ],
@@ -29,10 +39,6 @@ module.exports = {
     {
       name: '@electron-forge/maker-squirrel',
       config: {},
-    },
-    {
-      name: '@electron-forge/maker-zip',
-      platforms: ['darwin'],
     },
     {
       name: '@electron-forge/maker-deb',
