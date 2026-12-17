@@ -28,6 +28,8 @@ jobs:
     # Fork PRs get no secrets, so they cannot sign: skip them.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.os }}
+    # A hung signing or notarization step must not burn hours of macOS minutes.
+    timeout-minutes: 60
     strategy:
       # One OS failing must not cancel the other's build.
       fail-fast: false
@@ -73,6 +75,9 @@ jobs:
           security create-keychain -p "" build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "" build.keychain
+          # No auto-lock: the default 5-minute lock hung codesign mid-build (run 50088376817).
+          security set-keychain-settings -t 3600 -u build.keychain
+          security list-keychains -d user -s build.keychain login.keychain
           security import certificate.p12 -k build.keychain -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain
 
