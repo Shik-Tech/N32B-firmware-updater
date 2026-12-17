@@ -62,7 +62,7 @@ Run every row your diff hits before opening the PR (global § 3).
 |--------|----------|
 | `src/`, `public/` | `yarn build` (0 errors, no new warnings); `yarn electron:package` on a Mac or Windows host |
 | `src/firmwares.js`, `hexs/` | As above, plus: every `value` in `src/firmwares.js` has a file in `hexs/v2/` or `hexs/v3/` for that device, and the new hex flashes a desk N32B (hand test) |
-| `forge.config.js`, `package.json` build/deps, `.github/workflows/build.yml` | `yarn electron:make` on the host (add `--arch=<x64\|arm64>` for each Mac arch the change touches); list each arch's output in the PR. CI runs only after the release merges (§ CI and releases) |
+| `forge.config.js`, `package.json` build/deps, `.github/workflows/build.yml` | `yarn electron:make` on the host (add `--arch=<x64\|arm64>` for each Mac arch the change touches); list each arch's output in the PR; then the PR's signed CI build (§ CI and releases) and its artifacts |
 | Agent rules or docs only | None; no live rule may point at a deleted file |
 
 ## Specs and tests
@@ -106,33 +106,39 @@ Release-branch workflow (global § 6; procedure: shared skill `orchestrate-relea
      name says its processor.
      Missing one is a failed release, not a follow-up (#6: 3.0.5 shipped arm64 only, so Intel
      Macs kept 3.0.4 without the latest firmware).
-  3. Download a Mac dmg and check that it opens without a Gatekeeper warning (signed and notarized)
-     and lists the newest firmware for N32B V2 and V3.
+  3. Download a Mac dmg from the draft and check that it opens without a Gatekeeper warning
+     (signed and notarized) and lists the newest firmware for N32B V2 and V3. The full hand test
+     already ran on the PR's signed artifacts (§ CI and releases); this is the final check.
   4. The maintainer publishes the draft and updates **every** download link on
      shik.tech/support/manuals-firmware (Windows, Mac per processor) to the new version, with the
      processor named in the link text. Remind them; it is manual today. The page also offers a
-     Linux 3.0.3 AppImage that no release updates (Linux builds are off): name it in the reminder
-     until #9 is decided.
+     Linux 3.0.3 AppImage that no release updates: keep it labelled outdated (#9) until Linux
+     builds return (#10).
 
 ### CI and releases
 
-- `.github/workflows/build.yml` runs **only on push to `master`/`main`** (no PR CI): each job runs
-  `yarn build`, then `yarn electron:publish`, which makes and uploads (Forge GitHub publisher,
-  `draft: true`). macOS passes `--arch=x64,arm64`: dmgs `N32B-Firmware-Updater-<version>-Intel` and
-  `-Apple-Silicon`, from the one arm64 runner. Linux builds are disabled (the website still links the old 3.0.3 AppImage; #9).
+- `.github/workflows/build.yml`, Windows + macOS jobs, signed and notarized on the GitHub runner
+  (your Mac is not needed). macOS builds `--arch=x64,arm64` on the one arm64 runner: dmgs
+  `N32B-Firmware-Updater-<version>-Intel` and `-Apple-Silicon`. Linux builds are off (#10).
+  - **Push to `master`/`main`:** `yarn build`, then `yarn electron:publish` (makes and uploads a
+    **draft** release).
+  - **PR into `release/**` (same repo) or Actions → Run workflow:** `yarn build`, then
+    `electron-forge make`; the installers are run artifacts (14 days). **No release is created.**
+    This is the build the maintainer hand tests before merge. Fork PRs and docs/pin-only PRs
+    are skipped; a new push cancels the PR's run in progress.
 - Secrets (never print or copy): `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
   `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. Changing CI, signing or secrets needs the
   maintainer's approval (global § 1).
-- A change to `build.yml` or `forge.config.js` is exercised only after it reaches `master`: the
-  PR lists what `electron:make` produced locally per arch, and the release checklist checks the
-  draft's assets.
+- The publish path (push to `master`) is exercised only after the release merges: the release
+  checklist checks the draft's assets. Everything up to publish is exercised by the PR build.
 
 ## PR flow
 
 - The global lifecycle applies (global § 3): draft PR → review loop → sync + § Versioning → ready.
   Child PRs target the release branch; only the release PR and hotfixes target `master`.
-- **Ready tier** for this repo (no PR CI), on the final head: the § Verification matrix rows the
-  diff hits, run locally and listed in the PR with results. Report done only after they pass.
+- **Ready tier** for this repo, on the final head: the § Verification matrix rows the diff hits,
+  run locally and listed in the PR with results, plus a green PR build when it runs (product
+  changes; skipped for docs/pins). Report done only after they pass.
 - Light lane (global § 3): agent rules, docs, dev tooling (`.node-version`, README). Never
   `build.yml`, `forge.config.js`, `package.json` dependencies, `hexs/` or `src/`.
 

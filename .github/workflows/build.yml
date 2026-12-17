@@ -1,13 +1,32 @@
 name: Build and Release App
 
+# push to master/main: build, sign and publish a draft release.
+# PR into release/** or manual run: same signed build, uploaded as run artifacts for a
+# hand test before merge; never creates a release.
 on:
   push:
     branches:
       - main
       - master
-      
+  pull_request:
+    branches:
+      - 'release/**'
+    paths-ignore:
+      - '**.md'
+      - '.nvmrc'
+      - '.node-version'
+      - '.tool-versions'
+  workflow_dispatch:
+
+# A new push to a PR cancels its run in progress; pushes to master never cancel.
+concurrency:
+  group: build-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
 jobs:
   build:
+    # Fork PRs get no secrets, so they cannot sign: skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -25,10 +44,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js v22
+      - name: Setup Node.js (.node-version)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: '.node-version'
           cache: 'yarn'
 
       - name: Install Yarn
@@ -58,10 +77,27 @@ jobs:
 
       # forge publish runs make itself (the old separate make step built everything twice).
       - name: Build and publish to GitHub Releases (Windows)
-        if: matrix.os == 'windows-latest'
+        if: github.event_name == 'push' && matrix.os == 'windows-latest'
         run: yarn electron:publish
 
       # One dmg per processor: N32B-Firmware-Updater-<version>-Intel.dmg / -Apple-Silicon.dmg
       - name: Build and publish to GitHub Releases (macOS Intel + Apple Silicon)
-        if: matrix.os == 'macos-latest'
+        if: github.event_name == 'push' && matrix.os == 'macos-latest'
         run: yarn electron:publish --arch=x64,arm64
+
+      - name: Build signed installers for testing (Windows)
+        if: github.event_name != 'push' && matrix.os == 'windows-latest'
+        run: npx electron-forge make
+
+      - name: Build signed installers for testing (macOS Intel + Apple Silicon)
+        if: github.event_name != 'push' && matrix.os == 'macos-latest'
+        run: npx electron-forge make --arch=x64,arm64
+
+      - name: Upload installers for testing
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: n32b-firmware-updater-${{ runner.os }}
+          path: out/make/
+          retention-days: 14
+          if-no-files-found: error
