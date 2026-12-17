@@ -1,6 +1,10 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 const path = require("path");
+const { version } = require('./package.json');
+
+// Customer-facing processor name for macOS download file names.
+const macProcessor = (arch) => ({ x64: 'Intel', arm64: 'Apple-Silicon' }[arch] || arch);
 
 module.exports = {
   packagerConfig: {
@@ -9,13 +13,16 @@ module.exports = {
       './hexs'
     ],
     icon: path.resolve(__dirname, 'images/icon'),
-    // macOS signing and notarization
-    osxSign: {},
-    osxNotarize: {
-      appleId: process.env.APPLE_ID,
-      appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
-      teamId: process.env.APPLE_TEAM_ID,
-    },
+    // macOS signing and notarization: only when the Apple secrets are set (CI).
+    // Local builds without them are unsigned.
+    ...(process.env.APPLE_ID ? {
+      osxSign: {},
+      osxNotarize: {
+        appleId: process.env.APPLE_ID,
+        appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
+        teamId: process.env.APPLE_TEAM_ID,
+      },
+    } : {}),
   },
   rebuildConfig: {},
   makers: [
@@ -39,7 +46,11 @@ module.exports = {
     },
     {
       name: '@electron-forge/maker-dmg',
-      config: {}
+      // One dmg per processor, e.g. N32B-Firmware-Updater-3.0.6-Intel.dmg
+      config: (arch) => ({
+        name: `N32B-Firmware-Updater-${version}-${macProcessor(arch)}`,
+        title: 'N32B Firmware Updater',
+      }),
     },
   ],
   plugins: [

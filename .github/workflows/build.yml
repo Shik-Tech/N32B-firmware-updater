@@ -53,8 +53,15 @@ jobs:
           security import certificate.p12 -k build.keychain -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain
 
-      - name: Build and Package Application
-        run: yarn electron:make
+      - name: Build React App
+        run: yarn build
 
-      - name: Publish to GitHub Releases
+      # forge publish runs make itself (the old separate make step built everything twice).
+      - name: Build and publish to GitHub Releases (Windows)
+        if: matrix.os == 'windows-latest'
         run: yarn electron:publish
+
+      # One dmg per processor: N32B-Firmware-Updater-<version>-Intel.dmg / -Apple-Silicon.dmg
+      - name: Build and publish to GitHub Releases (macOS Intel + Apple Silicon)
+        if: matrix.os == 'macos-latest'
+        run: yarn electron:publish --arch=x64,arm64
