@@ -33,11 +33,12 @@ from the website (shik.tech/support/manuals-firmware) for Windows and macOS.
 
 | Package | Purpose |
 |---------|---------|
-| Node.js **22**, pinned in `.node-version` / `.tool-versions` | CRA 5 build, Electron Forge 7 (CI: `actions/setup-node` 22) |
+| Node.js **22**, pinned in `.nvmrc` / `.node-version` / `.tool-versions` | CRA 5 build, Electron Forge 7 (CI: `actions/setup-node` 22) |
 | Yarn 1 (classic) | Lockfile is `yarn.lock` (CI: `yarn install --frozen-lockfile`). Use `yarn`, not npm; `package-lock.json` is stale |
 | Xcode command-line tools | macOS packaging, `codesign`, notarization (Mac only) |
 
-Use the pinned Node: `. ~/.nvm/nvm.sh && nvm use` on the Mac, `mise install` on the VM.
+Use the pinned Node: `. ~/.nvm/nvm.sh && nvm use` on the Mac (reads `.nvmrc`), `mise install` on
+the VM (reads `.tool-versions`). Keep the three pins equal.
 
 ## Commands
 
@@ -61,7 +62,7 @@ Run every row your diff hits before opening the PR (global § 3).
 |--------|----------|
 | `src/`, `public/` | `yarn build` (0 errors, no new warnings); `yarn electron:package` on a Mac or Windows host |
 | `src/firmwares.js`, `hexs/` | As above, plus: every `value` in `src/firmwares.js` has a file in `hexs/v2/` or `hexs/v3/` for that device, and the new hex flashes a desk N32B (hand test) |
-| `forge.config.js`, `package.json` build/deps, `.github/workflows/build.yml` | `yarn electron:make` on the host (add `--arch=<x64\|arm64>` for each Mac arch the change touches); CI run link on the release PR (§ CI and releases) |
+| `forge.config.js`, `package.json` build/deps, `.github/workflows/build.yml` | `yarn electron:make` on the host (add `--arch=<x64\|arm64>` for each Mac arch the change touches); list each arch's output in the PR. CI runs only after the release merges (§ CI and releases) |
 | Agent rules or docs only | None; no live rule may point at a deleted file |
 
 ## Specs and tests
@@ -99,16 +100,19 @@ Release-branch workflow (global § 6; procedure: shared skill `orchestrate-relea
   orchestrator to merge).
 - **Release checklist** (the release PR):
   1. Sync with `master`; § Versioning bump.
-  2. After the merge, CI publishes a **draft** release `v<x.y.z>`. Check that it has every
-     platform the website offers: Windows `Setup.exe`, and macOS for **Intel (x64)** and
-     **Apple Silicon (arm64)** (two dmgs or one universal). Each Mac asset name says its processor.
+  2. After the merge, link the `master` CI run on the release PR. CI publishes a **draft** release
+     `v<x.y.z>`; check that it has every platform the release ships: Windows `Setup.exe`, and macOS
+     for **Intel (x64)** and **Apple Silicon (arm64)** (two dmgs or one universal). Each Mac asset
+     name says its processor.
      Missing one is a failed release, not a follow-up (#6: 3.0.5 shipped arm64 only, so Intel
      Macs kept 3.0.4 without the latest firmware).
   3. Download a Mac dmg and check that it opens without a Gatekeeper warning (signed and notarized)
      and lists the newest firmware for N32B V2 and V3.
   4. The maintainer publishes the draft and updates **every** download link on
      shik.tech/support/manuals-firmware (Windows, Mac per processor) to the new version, with the
-     processor named in the link text. Remind them; it is manual today.
+     processor named in the link text. Remind them; it is manual today. The page also offers a
+     Linux 3.0.3 AppImage that no release updates (Linux builds are off): name it in the reminder
+     until #9 is decided.
 
 ### CI and releases
 
@@ -133,8 +137,9 @@ Release-branch workflow (global § 6; procedure: shared skill `orchestrate-relea
 
 ## Versioning
 
-The app version is `package.json` `version` (`MAJOR.MINOR.PATCH`); the app shows it in its UI,
-and the release tag and asset names are `v<version>`.
+The app version is `package.json` `version` (`MAJOR.MINOR.PATCH`); the app shows it in its UI.
+The release tag and name are `v<version>`; asset names carry `<version>` (and, on macOS, the
+processor), e.g. `n32b-firmware-updater-3.0.5.Setup.exe`.
 
 - **One version per release:** the release PR bumps once; child PRs do not bump and state the
   digit they need in the PR body. A hotfix bumps PATCH. Read `version` from `origin/master` at the
