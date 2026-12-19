@@ -97,7 +97,7 @@ Release-branch workflow (global § 6; procedure: shared skill `orchestrate-relea
 - **Everything goes through the release branch**, docs and agent rules too: a merge to `master`
   that changes no app still builds and publishes a draft.
 - **Hotfix** (urgent customer bug): PR straight to `master` with a PATCH bump, then merge `master`
-  into the release branch.
+  into the release branch (§ Versioning: version collision).
 - **Release issues:** every issue in a release carries the milestone `<x.y.z>`. When a child PR
   merges into the release branch, the orchestrator closes its issues ("Fixed by #<PR>, merged into
   release/<x.y.z> (<sha>); ships with <x.y.z>.").
@@ -157,8 +157,10 @@ processor), e.g. `n32b-firmware-updater-3.0.5.Setup.exe`.
   `release-<x.y.z>-bump`, setting `version` to `<x.y.z>`, so every PR test build shows the
   version it will ship. Child PRs do not bump; one that needs a higher digit says so in its PR
   body, and the branch is re-bumped (and renamed) only after the maintainer's OK.
-- A hotfix bumps PATCH on `master`; when `master` is merged into the release branch, keep the
-  release branch's `version`.
+- A hotfix bumps PATCH on `master`. If that equals the open release branch's `version` (e.g.
+  hotfix 3.0.6 while `release/3.0.6` is open), the release becomes the next PATCH: rename the branch
+  and re-bump it in the same merge of `master` (tell the maintainer). Otherwise keep the release
+  branch's `version` when merging `master` into it.
 - This is the **app** version, not the firmware versions in `src/firmwares.js`.
 
 | Digit | When |
