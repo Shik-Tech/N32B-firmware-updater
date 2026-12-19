@@ -1,17 +1,42 @@
 name: Build and Release App
 
+# push to master/main: build, sign and publish a draft release.
+# PR into release/** or manual run: same signed build, uploaded as run artifacts for a
+# hand test before merge; never creates a release.
 on:
   push:
     branches:
       - main
       - master
-      
+  pull_request:
+    branches:
+      - 'release/**'
+    paths-ignore:
+      - '**.md'
+      - '.nvmrc'
+      - '.node-version'
+      - '.tool-versions'
+  workflow_dispatch:
+
+# A new push to a PR cancels its run in progress; pushes to master never cancel.
+concurrency:
+  group: build-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
 jobs:
   build:
+    # Fork PRs get no secrets, so they cannot sign: skip them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ matrix.os }}
+    # A hung signing or notarization step must not burn hours of macOS minutes.
+    timeout-minutes: 60
     strategy:
+      # One OS failing must not cancel the other's build.
+      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # windows-2022: Electron's native rebuild (serialport) cannot find the VS 2026 that
+        # windows-latest ships (2026-12-17); 2022 has VS 2022 like the shipped 3.0.5 build.
+        os: [windows-2022, macos-latest]
 
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -25,10 +50,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js v22
+      - name: Setup Node.js (.node-version)
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: '.node-version'
           cache: 'yarn'
 
       - name: Install Yarn
@@ -38,23 +63,50 @@ jobs:
         run: yarn install --frozen-lockfile --network-timeout 1000000
       
       - name: Copy Entitlements for macOS
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
           mkdir -p build
           cp public/entitlements.mac.plist build/
 
       - name: Setup macOS Certificate
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
           echo "$CSC_LINK" | base64 --decode > certificate.p12
           security create-keychain -p "" build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "" build.keychain
+          # No auto-lock: the default 5-minute lock hung codesign mid-build (run 50088376817).
+          security set-keychain-settings -t 3600 -u build.keychain
+          security list-keychains -d user -s build.keychain login.keychain
           security import certificate.p12 -k build.keychain -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "" build.keychain
 
-      - name: Build and Package Application
-        run: yarn electron:make
+      - name: Build React App
+        run: yarn build
 
-      - name: Publish to GitHub Releases
+      # forge publish runs make itself (the old separate make step built everything twice).
+      - name: Build and publish to GitHub Releases (Windows)
+        if: github.event_name == 'push' && runner.os == 'Windows'
         run: yarn electron:publish
+
+      # One dmg per processor: N32B-Firmware-Updater-<version>-Intel.dmg / -Apple-Silicon.dmg
+      - name: Build and publish to GitHub Releases (macOS Intel + Apple Silicon)
+        if: github.event_name == 'push' && runner.os == 'macOS'
+        run: yarn electron:publish --arch=x64,arm64
+
+      - name: Build signed installers for testing (Windows)
+        if: github.event_name != 'push' && runner.os == 'Windows'
+        run: npx electron-forge make
+
+      - name: Build signed installers for testing (macOS Intel + Apple Silicon)
+        if: github.event_name != 'push' && runner.os == 'macOS'
+        run: npx electron-forge make --arch=x64,arm64
+
+      - name: Upload installers for testing
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: n32b-firmware-updater-${{ runner.os }}
+          path: out/make/
+          retention-days: 14
+          if-no-files-found: error
