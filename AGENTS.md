@@ -104,7 +104,7 @@ Release-branch workflow (global § 6; procedure: shared skill `orchestrate-relea
 - The maintainer decides when to release and merges the release PR (unless they name a PR for the
   orchestrator to merge).
 - **Release checklist** (the release PR):
-  1. Sync with `master`; § Versioning bump.
+  1. Sync with `master`; check `version` is `<x.y.z>` (§ Versioning).
   2. After the merge, link the `master` CI run on the release PR. CI publishes a **draft** release
      `v<x.y.z>`; check that it has every platform the release ships: Windows `Setup.exe`, and macOS
      for **Intel (x64)** and **Apple Silicon (arm64)** (two dmgs or one universal). Each Mac asset
@@ -153,9 +153,12 @@ The app version is `package.json` `version` (`MAJOR.MINOR.PATCH`); the app shows
 The release tag and name are `v<version>`; asset names carry `<version>` (and, on macOS, the
 processor), e.g. `n32b-firmware-updater-3.0.5.Setup.exe`.
 
-- **One version per release:** the release PR bumps once; child PRs do not bump and state the
-  digit they need in the PR body. A hotfix bumps PATCH. Read `version` from `origin/master` at the
-  final sync.
+- **Bump when the release branch is cut:** the first PR into `release/<x.y.z>` is
+  `release-<x.y.z>-bump`, setting `version` to `<x.y.z>`, so every PR test build shows the
+  version it will ship. Child PRs do not bump; one that needs a higher digit says so in its PR
+  body, and the branch is re-bumped (and renamed) only after the maintainer's OK.
+- A hotfix bumps PATCH on `master`; when `master` is merged into the release branch, keep the
+  release branch's `version`.
 - This is the **app** version, not the firmware versions in `src/firmwares.js`.
 
 | Digit | When |
