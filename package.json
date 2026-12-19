@@ -1,7 +1,7 @@
 {
   "name": "n32b-firmware-updater",
   "description": "N32B midi controller firmware updater",
-  "version": "3.0.5",
+  "version": "3.0.6",
   "author": {
     "name": "Shik",
     "email": "info@shik.tech",
